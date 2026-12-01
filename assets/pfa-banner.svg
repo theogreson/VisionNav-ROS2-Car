@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07111f"/>
+      <stop offset="1" stop-color="#123b55"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="420" rx="28" fill="url(#bg)"/>
+  <g fill="none" stroke="#38bdf8" stroke-width="3" opacity=".25">
+    <path d="M0 330H1200M0 270H1200M0 210H1200M0 150H1200M0 90H1200"/>
+    <path d="M120 0V420M240 0V420M360 0V420M480 0V420M600 0V420M720 0V420M840 0V420M960 0V420M1080 0V420"/>
+  </g>
+  <circle cx="940" cy="210" r="150" fill="#0b1f31" stroke="#38bdf8" stroke-width="3" opacity=".9"/>
+  <g transform="translate(820 120)">
+    <rect x="55" y="75" width="130" height="100" rx="18" fill="#102b40" stroke="url(#accent)" stroke-width="5"/>
+    <rect x="75" y="25" width="90" height="55" rx="12" fill="#172f46" stroke="#34d399" stroke-width="4"/>
+    <circle cx="120" cy="52" r="16" fill="#34d399"/>
+    <circle cx="120" cy="52" r="7" fill="#07111f"/>
+    <circle cx="75" cy="175" r="24" fill="#06101b" stroke="#38bdf8" stroke-width="6"/>
+    <circle cx="165" cy="175" r="24" fill="#06101b" stroke="#38bdf8" stroke-width="6"/>
+  </g>
+  <text x="70" y="150" fill="#f8fafc" font-family="Arial, sans-serif" font-size="72" font-weight="700">PFA</text>
+  <text x="70" y="210" fill="#cbd5e1" font-family="Arial, sans-serif" font-size="42">Autonomous Car</text>
+  <rect x="70" y="240" width="560" height="8" rx="4" fill="url(#accent)"/>
+  <text x="70" y="292" fill="#94a3b8" font-family="Arial, sans-serif" font-size="25">ROS 2  •  Camera  •  MQTT  •  Nav2</text>
+</svg>

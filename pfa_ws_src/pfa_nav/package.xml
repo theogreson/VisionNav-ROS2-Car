@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>pfa_nav</name>
+  <version>0.1.0</version>
+  <description>Launch files and Nav2 configuration for the PFA autonomous car.</description>
+  <maintainer email="theogreson@users.noreply.github.com">theogreson</maintainer>
+  <license>Apache-2.0</license>
+
+  <depend>nav2_bringup</depend>
+  <depend>nav2_msgs</depend>
+  <depend>camera_publisher</depend>
+  <depend>camera_obstacle</depend>
+  <depend>mqtt_bridge_node</depend>
+  <depend>sensor_bridge</depend>
+  <depend>optical_flow</depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
