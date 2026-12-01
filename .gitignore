@@ -9,3 +9,7 @@ __pycache__/
 *.bag
 *.db
 .vscode/
+
+# Robot secrets and large model files
+firmware/**/secrets.h
+*.caffemodel

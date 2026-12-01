@@ -6,9 +6,11 @@
 ![Platform](https://img.shields.io/badge/Platform-Ubuntu_22.04-E95420)
 ![License](https://img.shields.io/badge/License-Apache_2.0-34D399)
 
-ROS 2 workspace for a camera-equipped autonomous RC car. It bridges physical
-sensors over MQTT, produces camera and optical-flow odometry data, detects
-obstacles, and forwards high-level `cmd_vel` commands to the vehicle.
+ROS 2 workspace for a camera-equipped, mecanum-wheel mobile robot. It bridges
+physical sensors over MQTT, produces camera and optical-flow odometry data,
+detects obstacles, and forwards high-level `cmd_vel` commands to the vehicle.
+The goal is low-cost mapping and navigation using a USB camera and an IMU
+instead of a dedicated LiDAR.
 
 ## Highlights
 
@@ -19,11 +21,53 @@ obstacles, and forwards high-level `cmd_vel` commands to the vehicle.
 - **MQTT command bridge** between Nav2 and the physical vehicle controller
 - **Single-node launch** for all camera and telemetry components
 
+## Hardware
+
+| Component | Role |
+| --- | --- |
+| Raspberry Pi 5 | Runs the vision processing and the MQTT client |
+| USB camera | Video input for obstacle detection and optical flow |
+| ESP32 | Low-level controller: sensor drivers and motion control |
+| HC-SR04 | Ultrasonic distance sensor (read by the ESP32) |
+| MPU6050 | IMU providing yaw rate and acceleration (read by the ESP32) |
+| Mecanum wheels + motors | Holonomic drive, so `linear_y` (strafing) is supported |
+| Mosquitto broker | MQTT link between the Pi and the ESP32 |
+
+<p align="center">
+  <img src="assets/robot-chassis.png" alt="Four-wheel mecanum robot chassis" width="360">
+</p>
+
+The ESP32 firmware is in [`firmware/esp32_controller`](firmware/esp32_controller).
+
+```mermaid
+flowchart TB
+    subgraph PI[Raspberry Pi 5 - ROS 2]
+        CAM[USB Camera] --> ROS[ROS 2 nodes]
+    end
+    ROS <-->|MQTT| BROKER[(Mosquitto broker)]
+    subgraph ESP[ESP32]
+        MC[MQTT client] --> MOT[Motion controller]
+        US[HC-SR04 driver] -->|telemetry| MC
+        IMU[MPU6050 driver] -->|telemetry| MC
+    end
+    BROKER <--> MC
+    MOT --> WHEELS[Mecanum motors]
+```
+
+## Repository layout
+
+```text
+pfa_ws_src/                    ROS 2 workspace (Nav2 / mapping mode)
+firmware/esp32_controller/     ESP32 firmware: mecanum drive, HC-SR04, MPU6050
+reactive/                      Standalone reactive mode for the Raspberry Pi
+assets/                        Images used in this README
+```
+
 ## System overview
 
 ```mermaid
 flowchart LR
-    CAR[(RC Vehicle)] -->|MQTT JSON| SB[Sensor Bridge]
+    CAR[(ESP32 Controller)] -->|MQTT JSON| SB[Sensor Bridge]
     SB -->|Range| R[/ultrasonic/range/]
     SB -->|IMU| I[/imu/data_raw/]
     SB -->|Yaw| Y[/imu/yaw_rate/]
@@ -171,6 +215,81 @@ Before using Nav2 on real hardware, provide the remaining robot bringup:
 static transforms, robot base launch configuration, a map or SLAM source,
 and the full Nav2 launch sequence. Optical-flow odometry is not closed-loop
 encoder odometry and requires tuning and real-world validation.
+
+## Results
+
+Indoor tests were run with the robot moving through a room with plenty of
+visual landmarks, and the output was monitored live in RViz.
+
+<p align="center">
+  <img src="assets/rviz-costmap.jpg" alt="RViz view of the camera-based scan, odometry and map around the robot" width="720">
+</p>
+
+What worked:
+
+- The camera stream and MPU6050 data are acquired and used together in ROS 2.
+- The estimated trajectory stays consistent with the robot's real motion.
+- Combining the camera with the IMU yaw rate improves the pose estimate,
+  especially when the robot turns.
+- The camera-based scan gives a LiDAR-like view of the surroundings without a
+  physical LiDAR.
+
+Known limitations:
+
+- Map quality depends heavily on the visual texture of the environment.
+- When features are lost or hard to match, the pose estimate drifts and the
+  map becomes less accurate.
+- The camera "scan" is estimated from edge density, not measured distance.
+- A real LiDAR or wheel encoders would significantly improve accuracy.
+
+## ESP32 firmware
+
+[`firmware/esp32_controller/esp32_controller.ino`](firmware/esp32_controller/esp32_controller.ino)
+drives the four mecanum wheels, reads the HC-SR04 and the MPU6050, and talks
+to the Raspberry Pi over MQTT.
+
+Build with the Arduino IDE (ESP32 Arduino core 3.x, for `ledcAttach`) and the
+`PubSubClient` library. Before flashing, create your credentials file:
+
+```bash
+cd firmware/esp32_controller
+cp secrets.example.h secrets.h   # then edit Wi-Fi SSID, password and broker IP
+```
+
+`secrets.h` is ignored by Git.
+
+| MQTT topic | Direction | Payload |
+| --- | --- | --- |
+| `robot/cmd` | Pi → ESP32 | One character: `F` forward, `B` back, `L`/`R` strafe, `S` stop |
+| `robot/ultrasonic` | ESP32 → Pi | Distance in cm, e.g. `42.5` (`999` = no echo) |
+| `robot/imu` | ESP32 → Pi | `{"pitch","roll","yaw","ax","ay","az"}` (degrees, g) |
+
+The firmware also refuses `F`/`B` when the ultrasonic distance is under 30 cm,
+and runs a 3-second forward motor test on every boot.
+
+> **Note:** the ROS 2 bridge nodes currently use `car/sensors` and
+> `car/cmd_vel` with a different JSON format, so the firmware and the ROS 2
+> workspace are not yet wired together directly.
+
+## Reactive mode
+
+[`reactive/pi_controller.py`](reactive/pi_controller.py) is a standalone
+(non-ROS) controller for the Raspberry Pi. It detects objects with
+MobileNet-SSD, estimates their distance from their known width, and runs a
+forward / stop / turn state machine that sends commands on `robot/cmd`. It
+also serves the annotated video at `http://<pi-ip>:8080/stream.mjpg` and
+publishes dashboard telemetry on `robot/status`, `robot/distance`,
+`robot/object`, `robot/decision` and `robot/fps`.
+
+It needs `opencv-python`, `numpy`, `flask` and `paho-mqtt`, plus the
+MobileNet-SSD Caffe files `deploy.prototxt` and
+`mobilenet_iter_73000.caffemodel` in the working directory (the model file is
+not stored in this repository).
+
+```bash
+cd reactive
+python3 pi_controller.py
+```
 
 ## Development checks
 
